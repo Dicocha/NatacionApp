@@ -1,0 +1,12 @@
+@model NatacionApp.ViewModels.UsuarioViewModel
+@{
+    ViewData["Title"] = "Nuevo Usuario";
+}
+
+<h1>Nuevo Usuario</h1>
+<hr />
+<partial name="_UsuarioForm" model="Model" />
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

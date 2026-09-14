@@ -1,0 +1,33 @@
+﻿@model NatacionApp.ViewModels.AdminHomeViewModel
+@{
+    ViewData["Title"] = "Inicio";
+}
+
+@if (User.Identity is { IsAuthenticated: true })
+{
+    @if (User.IsInRole("Admin"))
+    {
+        <partial name="_PanelAdmin" model="Model" />
+    }
+    else
+    {
+        <div class="text-center py-5">
+            <h1 class="display-4">Academia de Natación</h1>
+            <p class="lead mt-3">Sistema de gestión para usuarios, asistencia y recuperación de clases.</p>
+            <div class="mt-4">
+                <a asp-controller="Asistencia" asp-action="ListaPorHorario" class="btn btn-primary btn-lg mx-2">Ir al Panel</a>
+            </div>
+        </div>
+    }
+}
+else
+{
+    <div class="text-center py-5">
+        <h1 class="display-4">Academia de Natación</h1>
+        <p class="lead mt-3">Sistema de gestión para usuarios, asistencia y recuperación de clases.</p>
+        <div class="d-flex justify-content-center gap-3 mt-4">
+            <a asp-action="RegistroUsuarioPublico" asp-controller="Persona" class="btn btn-primary btn-lg">Registrar Usuario</a>
+            <a asp-action="Login" asp-controller="Account" class="btn btn-outline-primary btn-lg">Iniciar sesión</a>
+        </div>
+    </div>
+}

@@ -1,0 +1,22 @@
+@model NatacionApp.ViewModels.UsuarioViewModel
+@{
+    ViewData["Title"] = "Registrar Usuario";
+}
+
+<h1>Registrar Usuario</h1>
+<hr />
+<partial name="_UsuarioForm" model="Model" />
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        // Registrar la regla personalizada en jQuery Validation
+        jQuery.validator.addMethod("mustbetrue", function (value, element) {
+            return element.checked;
+        });
+
+        // Conectar la regla con el atributo generado por Razor (data-val-mustbetrue)
+        jQuery.validator.unobtrusive.adapters.addBool("mustbetrue");
+    </script>
+}

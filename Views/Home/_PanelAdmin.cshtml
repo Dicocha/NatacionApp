@@ -1,0 +1,145 @@
+@model NatacionApp.ViewModels.AdminHomeViewModel
+@{
+    var m = Model!;
+    var nombreMes = new[] { "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre" }[Math.Clamp(m.Mes, 1, 12) - 1];
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>Panel de Administración</h1>
+    <span class="text-muted">Mes: @nombreMes @m.Anio</span>
+</div>
+
+<ul class="nav nav-tabs mb-3" role="tablist" id="panelTabs">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="tab-usuarios" data-bs-toggle="tab" data-bs-target="#pane-usuarios" type="button" role="tab" aria-controls="pane-usuarios" aria-selected="true">Usuarios</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="tab-entrenadores" data-bs-toggle="tab" data-bs-target="#pane-entrenadores" type="button" role="tab" aria-controls="pane-entrenadores" aria-selected="false">Entrenadores</button>
+    </li>
+</ul>
+
+<div class="tab-content" id="panelTabsContent">
+    <div class="tab-pane fade show active" id="pane-usuarios" role="tabpanel" aria-labelledby="tab-usuarios">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4>Usuarios</h4>
+            <a asp-controller="Persona" asp-action="CrearUsuario" class="btn btn-primary">Nuevo Usuario</a>
+        </div>
+
+        @if (!m.Usuarios.Any())
+        {
+            <div class="alert alert-info">No hay usuarios registrados.</div>
+        }
+        else
+        {
+            <table class="table table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Teléfono</th>
+                        <th>Edad</th>
+                        <th>Contacto de emergencia</th>
+                        <th>Estado del Mes</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var u in m.Usuarios)
+                    {
+                        <tr class="@(!u.AlDia ? "table-danger" : "")">
+                            <td>@u.Nombre</td>
+                            <td>@TelefonoHelper.FormatearTelefonoCR(u.Telefono)</td>
+                            <td>@(u.Edad.HasValue ? u.Edad.ToString() : "-")</td>
+                            <td>@u.ContactoEmergencia • @TelefonoHelper.FormatearTelefonoCR(u.TelefonoEmergencia)</td>
+                            <td>
+                                @if (u.AlDia)
+                                {
+                                    <span class="badge bg-success">Al día</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">Moroso</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                @if (!u.AlDia)
+                                {
+                                    <form asp-controller="Contabilidad" asp-action="MarcarAlDia" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="usuarioId" value="@u.UsuarioId" />
+                                        <input type="hidden" name="mes" value="@m.Mes" />
+                                        <button type="submit" class="btn btn-sm btn-success">Al día</button>
+                                    </form>
+                                }
+                                <a asp-controller="Persona" asp-action="EditarUsuario" asp-route-id="@u.UsuarioId" class="btn btn-sm btn-outline-primary">Editar</a>
+                                <form asp-controller="Persona" asp-action="EliminarUsuario" method="post" class="d-inline" onsubmit="return confirm('¿Eliminar a @u.Nombre?');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@u.UsuarioId" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+
+    <div class="tab-pane fade" id="pane-entrenadores" role="tabpanel" aria-labelledby="tab-entrenadores">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4>Entrenadores</h4>
+            <a asp-controller="Persona" asp-action="CrearEntrenador" class="btn btn-primary">Nuevo Entrenador</a>
+        </div>
+
+        @if (!m.Entrenadores.Any())
+        {
+            <div class="alert alert-info">No hay entrenadores registrados.</div>
+        }
+        else
+        {
+            <table class="table table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Teléfono</th>
+                        <th>Horario</th>
+                        <th>Tipo Contrato</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var e in m.Entrenadores)
+                    {
+                        <tr>
+                            <td>@e.Nombre</td>
+                            <td>@TelefonoHelper.FormatearTelefonoCR(e.Telefono)</td>
+                            <td>
+                                @if (!e.Horarios.Any())
+                                {
+                                    <span class="text-muted">Sin horario asignado</span>
+                                }
+                                else
+                                {
+                                    <ul class="mb-0 ps-3">
+                                        @foreach (var h in e.Horarios)
+                                        {
+                                            <li>@h</li>
+                                        }
+                                    </ul>
+                                }
+                            </td>
+                            <td>@e.Contrato</td>
+                            <td class="text-end">
+                                <a asp-controller="Persona" asp-action="EditarEntrenador" asp-route-id="@e.Id" class="btn btn-sm btn-outline-primary">Editar</a>
+                                <form asp-controller="Persona" asp-action="EliminarEntrenador" method="post" class="d-inline" onsubmit="return confirm('¿Eliminar a @e.Nombre?');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@e.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>

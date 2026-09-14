@@ -1,0 +1,200 @@
+@model NatacionApp.ViewModels.EntrenadorViewModel
+@using NatacionApp.ViewModels
+@using NatacionApp.Models
+
+@{
+    var modalidadesEnum = Enum.GetValues<ModalidadPreferida>();
+}
+
+<div class="mt-4">
+    <h5>Horario de trabajo</h5>
+    <p class="text-muted">Marca los días que trabajas, la hora de inicio y fin de tu turno, y las modalidades que impartes. Se asignarán todas las horas del sistema dentro del rango elegido.</p>
+
+    <div id="horariosEntrenadorContainer">
+        @for (var i = 0; i < Model.RangosHorarios.Count; i++)
+        {
+            var r = Model.RangosHorarios[i];
+            var horasDelDia = Model.HorariosDisponibles
+                .Where(h => h.Dia == r.Dia)
+                .Select(h => h.Hora)
+                .Distinct()
+                .OrderBy(t => t)
+                .ToList();
+
+            <div class="fila-entrenador mb-3 p-3 border rounded bg-light">
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                    <div class="form-check form-check-inline mb-0" style="min-width:110px">
+                        <input type="hidden" name="RangosHorarios[@i].Dia" value="@((int)r.Dia)" />
+                        <input class="form-check-input checkbox-dia" type="checkbox" name="RangosHorarios[@i].Seleccionado" value="true" checked="@r.Seleccionado" />
+                        <label class="form-check-label fw-bold">@r.Dia.ToString()</label>
+                    </div>
+                    <div class="d-flex flex-column flex-sm-row gap-3 flex-fill w-100 w-sm-auto">
+                        <div class="flex-fill" style="min-width:140px">
+                            <label class="form-label mb-1 small">Hora inicio</label>
+                            <select class="form-select form-select-sm select-hora-inicio w-100" name="RangosHorarios[@i].HoraInicio">
+                                <option value="">Seleccionar</option>
+                                @foreach (var h in horasDelDia)
+                                {
+                                    <option value="@h.ToString(@"hh\:mm")" selected="@(r.HoraInicio == h)">@h.A12Horas()</option>
+                                }
+                            </select>
+                            <span class="text-danger small horario-error horario-error-inicio d-none"></span>
+                        </div>
+                        <div class="flex-fill" style="min-width:140px">
+                            <label class="form-label mb-1 small">Hora fin</label>
+                            <select class="form-select form-select-sm select-hora-fin w-100" name="RangosHorarios[@i].HoraFin">
+                                <option value="">Seleccionar</option>
+                                @foreach (var h in horasDelDia)
+                                {
+                                    <option value="@h.ToString(@"hh\:mm")" selected="@(r.HoraFin == h)">@h.A12Horas()</option>
+                                }
+                            </select>
+                            <span class="text-danger small horario-error horario-error-fin d-none"></span>
+                        </div>
+                        <div class="flex-fill" style="min-width:200px">
+                            <label class="form-label mb-1 small">Modalidades</label>
+                            <div class="d-flex flex-wrap gap-2">
+                                @for (var j = 0; j < modalidadesEnum.Length; j++)
+                                {
+                                    var m = modalidadesEnum[j];
+                                    <div class="form-check form-check-inline mb-0">
+                                        <input class="form-check-input check-modalidad" type="checkbox" name="RangosHorarios[@i].Modalidades" value="@((int)m)" checked="@r.Modalidades.Contains(m)" />
+                                        <label class="form-check-label small">@m.ToString()</label>
+                                    </div>
+                                }
+                            </div>
+                            <span class="text-danger small horario-error horario-error-modalidades d-none"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div id="horariosEntrenadorErrorGlobal" class="text-danger small d-none mt-1"></div>
+</div>
+
+<script>
+    (function () {
+        const container = document.getElementById('horariosEntrenadorContainer');
+        const errorGlobal = document.getElementById('horariosEntrenadorErrorGlobal');
+        const form = container.closest('form');
+
+        function marcarError(select, span, mensaje) {
+            select.classList.add('is-invalid');
+            span.textContent = mensaje;
+            span.classList.remove('d-none');
+        }
+
+        function limpiarError(select, span) {
+            select.classList.remove('is-invalid');
+            span.classList.add('d-none');
+            span.textContent = '';
+        }
+
+        function validarFila(fila) {
+            const cbDia = fila.querySelector('.checkbox-dia');
+            const selInicio = fila.querySelector('.select-hora-inicio');
+            const selFin = fila.querySelector('.select-hora-fin');
+            const checkMod = fila.querySelectorAll('.check-modalidad');
+            const errInicio = fila.querySelector('.horario-error-inicio');
+            const errFin = fila.querySelector('.horario-error-fin');
+            const errMod = fila.querySelector('.horario-error-modalidades');
+
+            limpiarError(selInicio, errInicio);
+            limpiarError(selFin, errFin);
+            errMod.classList.add('d-none');
+            errMod.textContent = '';
+            checkMod.forEach(function (c) { c.classList.remove('is-invalid'); });
+
+            if (!cbDia.checked) return true;
+
+            let ok = true;
+
+            if (!selInicio.value) {
+                fila.querySelector('.checkbox-dia').classList.add('is-invalid');
+                marcarError(selInicio, errInicio, 'Debes indicar la hora de inicio.');
+                ok = false;
+            } else {
+                fila.querySelector('.checkbox-dia').classList.remove('is-invalid');
+            }
+
+            if (!selFin.value) {
+                marcarError(selFin, errFin, 'Debes indicar la hora de fin.');
+                ok = false;
+            } else if (selInicio.value && selFin.value && selFin.value < selInicio.value) {
+                marcarError(selFin, errFin, 'La hora final no puede ser anterior a la inicial.');
+                ok = false;
+            }
+
+            let algunaMod = false;
+            checkMod.forEach(function (c) {
+                if (c.checked) algunaMod = true;
+            });
+            if (!algunaMod) {
+                checkMod.forEach(function (c) { c.classList.add('is-invalid'); });
+                errMod.textContent = 'Debes seleccionar al menos una modalidad.';
+                errMod.classList.remove('d-none');
+                ok = false;
+            }
+
+            return ok;
+        }
+
+        function validarTodo() {
+            const filas = container.querySelectorAll('.fila-entrenador');
+            let algunaSeleccionada = false;
+            let ok = true;
+
+            filas.forEach(function (fila) {
+                const cbDia = fila.querySelector('.checkbox-dia');
+                if (!cbDia.checked) return;
+                algunaSeleccionada = true;
+                if (!validarFila(fila)) ok = false;
+            });
+
+            if (!algunaSeleccionada) {
+                errorGlobal.textContent = 'Debes seleccionar al menos un día de clase.';
+                errorGlobal.classList.remove('d-none');
+                return false;
+            }
+
+            errorGlobal.classList.add('d-none');
+            errorGlobal.textContent = '';
+            return ok;
+        }
+
+        if (form) {
+            form.addEventListener('submit', function (e) {
+                if (!validarTodo()) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const primero = container.querySelector('.fila-entrenador .is-invalid');
+                    if (primero) primero.focus();
+                }
+            });
+        }
+
+        container.addEventListener('change', function (e) {
+            const fila = e.target.closest('.fila-entrenador');
+            if (!fila) return;
+
+            const controles = fila.querySelectorAll('.select-hora-inicio, .select-hora-fin, .check-modalidad');
+            if (e.target.classList.contains('checkbox-dia')) {
+                const activo = e.target.checked;
+                controles.forEach(function (ctl) { ctl.disabled = !activo; });
+                e.target.classList.remove('is-invalid');
+                validarFila(fila);
+            } else {
+                validarFila(fila);
+            }
+        });
+
+        // Estado inicial: deshabilitar controles de días no marcados y validar en silencio
+        container.querySelectorAll('.fila-entrenador').forEach(function (fila) {
+            const cbDia = fila.querySelector('.checkbox-dia');
+            const controles = fila.querySelectorAll('.select-hora-inicio, .select-hora-fin, .check-modalidad');
+            controles.forEach(function (ctl) { ctl.disabled = !cbDia.checked; });
+        });
+    })();
+</script>

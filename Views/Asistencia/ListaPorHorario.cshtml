@@ -1,0 +1,190 @@
+@model List<NatacionApp.ViewModels.GrupoHorarioViewModel>
+@using NatacionApp.Models
+@{
+    ViewData["Title"] = "Asistencia por Horario";
+    var fecha = (DateTime?)ViewData["Fecha"] ?? DateTime.Today;
+    var horaFiltro = (TimeSpan?)ViewData["Hora"];
+    var modalidadFiltro = (ModalidadPreferida?)ViewData["Modalidad"];
+    var horasDia = (List<TimeSpan>?)ViewData["HorariosDia"] ?? new();
+    var modalidadesDia = (List<ModalidadPreferida>?)ViewData["ModalidadesDia"] ?? new();
+
+    ModalidadActual MapActual(ModalidadPreferida m) => m switch
+    {
+        ModalidadPreferida.Clases => ModalidadActual.Clases,
+        ModalidadPreferida.HoraLibre => ModalidadActual.HoraLibre,
+        ModalidadPreferida.Aquafit => ModalidadActual.Aquafit,
+        _ => ModalidadActual.Clases
+    };
+}
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center mb-3 gap-2">
+    <h1 class="mb-2 mb-md-0">Asistencia por Horario</h1>
+    <form method="get" class="d-flex flex-column flex-md-row align-items-start align-items-md-center gap-2 flex-wrap">
+        <div class="w-100 w-md-auto">
+            <label class="form-label mb-0">Fecha:</label>
+            <input type="date" name="fecha" value="@fecha.ToString("yyyy-MM-dd")" class="form-control" style="width:auto" />
+        </div>
+        <div class="w-100 w-md-auto">
+            <label class="form-label mb-0">Hora:</label>
+            <select name="hora" class="form-select" style="width:auto">
+                <option value="">Todas</option>
+                @foreach (var h in horasDia)
+                {
+                    <option value="@h.ToString(@"hh\:mm")" selected="@(horaFiltro == h)">@h.A12Horas()</option>
+                }
+            </select>
+        </div>
+        <div class="w-100 w-md-auto">
+            <label class="form-label mb-0">Modalidad:</label>
+            <select name="modalidad" class="form-select" style="width:auto">
+                <option value="">Todas</option>
+                @foreach (var m in modalidadesDia)
+                {
+                    <option value="@((int)m)" selected="@(modalidadFiltro == m)">@m.ToString()</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary w-100 w-md-auto">Filtrar</button>
+    </form>
+</div>
+
+@if (TempData["Mensaje"] != null)
+{
+    <div class="alert alert-info">@TempData["Mensaje"]</div>
+}
+
+@if (!Model.Any())
+{
+    <div class="alert alert-warning">No hay clases programadas para este día y filtros seleccionados.</div>
+}
+
+@foreach (var grupo in Model)
+{
+    <div class="card mb-4">
+        <div class="card-header bg-primary text-white">
+            <strong>@grupo.DiaSemana @grupo.Hora.A12Horas()</strong> - Modalidad: @grupo.Modalidad
+            (@grupo.Fecha.ToString("dd-MM-yyyy"))
+            <span class="badge bg-light text-dark float-end">@grupo.Usuarios.Count usuarios</span>
+        </div>
+
+        <div class="card-body p-0">
+            @if (!grupo.Usuarios.Any())
+            {
+                <p class="p-3 mb-0 text-muted">No hay usuarios inscritos en este horario.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Nombre</th>
+                            <th class="d-none d-md-table-cell">Email</th>
+                            <th>Estado</th>
+                            <th style="min-width:170px">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var linea in grupo.Usuarios)
+                        {
+                            var u = linea.Usuario;
+                            var estadoColor = linea.Asistencia switch
+                            {
+                                { Estado: EstadoAsistencia.Presente } => "text-success",
+                                { Estado: EstadoAsistencia.Ausente } => "text-danger",
+                                _ => "text-muted"
+                            };
+                            var estadoTexto = linea.Asistencia != null ? linea.Asistencia.Estado.ToString() : "Sin marcar";
+                            var modalidadActual = MapActual(grupo.Modalidad);
+                            <tr>
+                                <td>@u.Nombre</td>
+                                <td class="d-none d-md-table-cell">@u.Email</td>
+                                <td class="@estadoColor fw-bold">@estadoTexto</td>
+                                <td>
+                                    <form asp-action="MarcarAsistencia" method="post" class="d-flex flex-column flex-sm-row gap-1">
+                                        <input type="hidden" name="usuarioId" value="@u.Id" />
+                                        <input type="hidden" name="hora" value="@grupo.Hora" />
+                                        <input type="hidden" name="fecha" value="@grupo.Fecha.ToString("yyyy-MM-dd")" />
+                                        <input type="hidden" name="modalidad" value="@((int)modalidadActual)" />
+                                        <button type="submit" name="estado" value="1" class="btn btn-sm btn-success flex-fill" @(linea.Asistencia?.Estado == EstadoAsistencia.Presente ? "disabled" : "")>Presente</button>
+                                        <button type="submit" name="estado" value="2" class="btn btn-sm btn-danger flex-fill" @(linea.Asistencia?.Estado == EstadoAsistencia.Ausente ? "disabled" : "")>Ausente</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                </div>
+            }
+        </div>
+
+        <form asp-action="AgregarRecuperacionAClase" method="post" class="buscar-recup-form p-3 d-flex flex-column flex-md-row align-items-stretch align-items-md-center gap-2 bg-white border-bottom">
+            <input type="hidden" name="horarioId" value="@grupo.HorarioId" />
+            <input type="hidden" name="fecha" value="@grupo.Fecha.ToString("yyyy-MM-dd")" />
+            <input type="text" class="form-control buscar-input" placeholder="Reposición: buscar persona por nombre..."
+                   style="min-width:0" autocomplete="off" />
+            <select name="usuarioId" class="form-select buscar-resultados" style="min-width:0">
+                <option value="">Escribe al menos 2 letras</option>
+            </select>
+            <button type="submit" class="btn btn-primary">Agregar</button>
+        </form>
+</div>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            document.querySelectorAll('.buscar-recup-form').forEach(function (form) {
+                const input = form.querySelector('.buscar-input');
+                const select = form.querySelector('.buscar-resultados');
+                const boton = form.querySelector('button[type="submit"]');
+                const horarioId = form.querySelector('[name=horarioId]').value;
+                const fecha = form.querySelector('[name=fecha]').value;
+                let timer = null;
+
+                function cargar() {
+                    const t = input.value.trim();
+                    if (t.length < 2) {
+                        select.innerHTML = '<option value="">Escribe al menos 2 letras</option>';
+                        boton.disabled = true;
+                        return;
+                    }
+                    fetch('/Asistencia/BuscarParaReponer?termino=' + encodeURIComponent(t) +
+                        '&horarioId=' + encodeURIComponent(horarioId) +
+                        '&fecha=' + encodeURIComponent(fecha))
+                        .then(function (r) { return r.json(); })
+                        .then(function (d) {
+                            select.innerHTML = '<option value="">Selecciona un resultado</option>';
+                            const usuarios = d.usuarios || [];
+                            usuarios.forEach(function (u) {
+                                const opt = document.createElement('option');
+                                opt.value = u.id;
+                                opt.textContent = u.nombre + ' (' + u.pendientes +
+                                    (u.pendientes !== 1 ? ' reposiciones' : ' reposición') + ')';
+                                select.appendChild(opt);
+                            });
+                            select.disabled = false;
+                            boton.disabled = true;
+                        })
+                        .catch(function () { boton.disabled = true; });
+                }
+
+                input.addEventListener('input', function () {
+                    clearTimeout(timer);
+                    timer = setTimeout(cargar, 350);
+                });
+
+                select.addEventListener('change', function () {
+                    boton.disabled = select.value === '';
+                });
+
+                form.addEventListener('submit', function (e) {
+                    if (select.value === '') { e.preventDefault(); return false; }
+                    return true;
+                });
+
+                boton.disabled = true;
+            });
+        })();
+    </script>
+}

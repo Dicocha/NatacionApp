@@ -1,0 +1,100 @@
+@model NatacionApp.ViewModels.UsuarioViewModel
+@{
+    var accion = ViewContext.RouteData.Values["action"] as string ?? "CrearUsuario";
+    var esRegistroPublico = string.Equals(accion, "RegistroUsuarioPublico", StringComparison.OrdinalIgnoreCase);
+    var textoBoton = esRegistroPublico ? "Registrarse" : "Guardar";
+}
+<div class="row">
+    <div class="col-md-8">
+        <form asp-action="@accion" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label asp-for="Nombre" class="form-label"></label>
+                        <input asp-for="Nombre" class="form-control" placeholder="Ej: Juan Carlos Pérez García" />
+                        <span asp-validation-for="Nombre" class="text-danger"></span>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label asp-for="Email" class="form-label"></label>
+                        <input asp-for="Email" type="email" class="form-control" placeholder="Ej: John.Doe@correo.com" />
+                        <span asp-validation-for="Email" class="text-danger"></span>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label asp-for="Telefono" class="form-label"></label>
+                        <input asp-for="Telefono" type="tel" class="form-control telefono-cr" placeholder="Ej: 8888-8888" />
+                        <span asp-validation-for="Telefono" class="text-danger"></span>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label asp-for="FechaNacimiento" class="form-label"></label>
+                        <input asp-for="FechaNacimiento" type="date" class="form-control" asp-format="{0:yyyy-MM-dd}" max="@DateTime.Now.ToString("yyyy-MM-dd")" min="1900-01-01" />
+                        <span asp-validation-for="FechaNacimiento" class="text-danger"></span>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label asp-for="ContactoEmergencia" class="form-label"></label>
+                        <input asp-for="ContactoEmergencia" class="form-control" placeholder="Ej: John Doe Smith Smith" />
+                        <span asp-validation-for="ContactoEmergencia" class="text-danger"></span>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label asp-for="TelefonoEmergencia" class="form-label"></label>
+                        <input asp-for="TelefonoEmergencia" type="tel" class="form-control telefono-cr" placeholder="Ej: 8888-8888" />
+                        <span asp-validation-for="TelefonoEmergencia" class="text-danger"></span>
+                    </div>
+                </div>
+            </div>
+
+            <hr />
+            <partial name="_HorariosSelector" model="Model" />
+
+            <div class="form-group mt-3">
+                <div class="form-check">
+                    <input asp-for="AceptaReglamento" class="form-check-input" type="checkbox" id="chkReglamento" />
+                    <label class="form-check-label" for="chkReglamento">
+                        Acepto el <a href="#" data-bs-toggle="modal" data-bs-target="#modalReglamento">reglamento de la academia</a>
+                    </label>
+                    <span asp-validation-for="AceptaReglamento" class="text-danger d-block"></span>
+                </div>
+            </div>
+
+            <div class="modal fade" id="modalReglamento" tabindex="-1" aria-labelledby="modalReglamentoLabel" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-scrollable modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="modalReglamentoLabel">Reglamento de la Academia</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                        </div>
+                        <div class="modal-body">
+                            <h6>1. Asistencia</h6>
+                            <p>Es obligatorio asistir con puntualidad a las clases registradas. Los retrasos mayores a 10 minutos pueden resultar en la pérdida de la clase del día.</p>
+
+                            <h6>2. Horarios y modalidades</h6>
+                            <p>El estudiante debe seleccionar entre 1 y 3 clases por semana, indicando día, hora y modalidad (Clases, Hora Libre o Aquafit). Todo cambio de horario debe ser notificado y autorizado por la administración.</p>
+
+                            <h6>3. Recuperación de clases</h6>
+                            <p>Las faltas pueden recuperarse según la política vigente de la academia, un máximo de 2 recuperaciones por mes faltado. Las recuperaciones deben confirmarse con el entrenador.</p>
+
+                            <h6>4. Pagos y mensualidades</h6>
+                            <p>La mensualidad debe cancelarse dentro de los primeros 10 días del mes. El mes no pagado será marcado como cancelado y el estudiante dejará de aparecer en las listas de clase hasta regularizar su situación.</p>
+
+                            <h6>5. Contacto de emergencia</h6>
+                            <p>Es obligatorio mantener actualizado el contacto de emergencia y su número telefónico. La academia no se hace responsable por datos desactualizados.</p>
+
+                            <h6>6. Comportamiento</h6>
+                            <p>Se exige respeto hacia entrenadores y compañeros, así como el cumplimiento de las normas de seguridad dentro de las instalaciones. El incumplimiento puede conllevar a la suspensión o expulsión de la academia.</p>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group mt-3">
+                <button type="submit" class="btn btn-primary">@textoBoton</button>
+                <a asp-controller="Home" asp-action="Index" class="btn btn-secondary">Cancelar</a>
+            </div>
+        </form>
+    </div>
+</div>

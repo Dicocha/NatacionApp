@@ -1,0 +1,334 @@
+@model NatacionApp.ViewModels.HorarioSelectionViewModel
+@using NatacionApp.ViewModels
+@using NatacionApp.Models
+
+@{
+    var modsBase = new[] { ModalidadPreferida.Clases, ModalidadPreferida.HoraLibre, ModalidadPreferida.Aquafit };
+    var dias = Model.HorariosDisponibles
+        .Select(h => h.Dia)
+        .Distinct()
+        .OrderBy(d => d)
+        .ToList();
+    var diasJson = dias.Select(d => new { v = (int)d, n = d.ToString() });
+    var horasPorDia = Model.HorariosDisponibles
+        .GroupBy(h => h.Dia)
+        .ToDictionary(
+            g => (int)g.Key,
+            g => g.Select(h => h.Hora).Distinct().OrderBy(t => t).ToList());
+    var horasPorDiaJson = horasPorDia.ToDictionary(
+        kv => kv.Key.ToString(),
+        kv => kv.Value.Select(t => new { v = t.ToString(@"hh\:mm"), n = t.A12Horas() }).ToList());
+    var modalidadesPorDia = Model.HorariosDisponibles
+        .Where(h => modsBase.Contains(h.Modalidad))
+        .GroupBy(h => h.Dia)
+        .ToDictionary(
+            g => (int)g.Key,
+            g => g.Select(h => h.Modalidad).Distinct().OrderBy(m => m).ToList());
+    var modalidadesPorDiaJson = modalidadesPorDia.ToDictionary(
+        kv => kv.Key.ToString(),
+        kv => kv.Value.Select(m => new { v = (int)m, n = m.ToString() }).ToList());
+    var rowCount = Math.Max(1, Model.HorariosSeleccionados.Count);
+}
+
+<div class="mt-4">
+    <h5>Selecciona tus clases</h5>
+    <p class="text-muted">Puedes elegir de 1 a 3 clases por semana. Usa "Agregar día" para añadir más.</p>
+
+    <div id="horariosContainer">
+        @for (var i = 0; i < rowCount; i++)
+        {
+            var fila = i < Model.HorariosSeleccionados.Count ? Model.HorariosSeleccionados[i] : new FilaHorarioViewModel();
+            var diaSel = (int)fila.Dia;
+            var modalidadSel = (int)fila.Modalidad;
+            <div class="fila-horario row g-2 align-items-center mb-2">
+                <div class="col">
+                    <label class="form-label mb-1">Día</label>
+                    <select class="form-select select-dia" name="HorariosSeleccionados[@i].Dia">
+                        <option value="" disabled selected="@(fila.Dia == 0)">Seleccionar</option>
+                        @foreach (var d in dias)
+                        {
+                            <option value="@((int)d)" selected="@(diaSel == (int)d)">@d.ToString()</option>
+                        }
+                    </select>
+                    <span class="text-danger small horario-error horario-error-dia d-none"></span>
+                </div>
+                <div class="col">
+                    <label class="form-label mb-1">Hora</label>
+                    <select class="form-select select-hora" name="HorariosSeleccionados[@i].Hora">
+                        <option value="" disabled selected>Seleccionar hora</option>
+                        @if (fila.Dia != 0 && horasPorDia.TryGetValue(diaSel, out var horasFila))
+                        {
+                            @foreach (var h in horasFila)
+                            {
+                                <option value="@h.ToString(@"hh\:mm")" selected="@(fila.Hora == h)">@h.A12Horas()</option>
+                            }
+                        }
+                    </select>
+                    <span class="text-danger small horario-error horario-error-hora d-none"></span>
+                </div>
+                <div class="col">
+                    <label class="form-label mb-1">Modalidad</label>
+                    <select class="form-select select-modalidad" name="HorariosSeleccionados[@i].Modalidad">
+                        <option value="" disabled selected>Seleccionar modalidad</option>
+                        @if (fila.Dia != 0 && modalidadesPorDia.TryGetValue(diaSel, out var modFila))
+                        {
+                            @foreach (var m in modFila)
+                            {
+                                <option value="@((int)m)" selected="@(modalidadSel == (int)m)">@m.ToString()</option>
+                            }
+                        }
+                    </select>
+                    <span class="text-danger small horario-error horario-error-modalidad d-none"></span>
+                </div>
+                @if (i > 0)
+                {
+                    <div class="col-auto">
+                        <button type="button" class="btn btn-outline-danger btn-sm btn-eliminar-fila">Quitar</button>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <button type="button" id="btnAgregarDia" class="btn btn-outline-primary btn-sm mt-2">+ Agregar día</button>
+    <span id="avisoMaximo" class="text-muted ms-2 d-none">Máximo 3 clases por semana.</span>
+    <div id="horariosErrorGlobal" class="text-danger small d-none mt-1"></div>
+</div>
+
+<script>
+    (function () {
+        const diasData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(diasJson));
+        const horasPorDia = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(horasPorDiaJson));
+        const modalidadesPorDia = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(modalidadesPorDiaJson));
+
+        const container = document.getElementById('horariosContainer');
+        const btnAgregar = document.getElementById('btnAgregarDia');
+        const aviso = document.getElementById('avisoMaximo');
+        const errorGlobal = document.getElementById('horariosErrorGlobal');
+        const form = container.closest('form');
+        const MAX = 3;
+
+        function nombreDia(v) { const f = diasData.find(x => x.v === Number(v)); return f ? f.n : v; }
+
+        function horasDe(dia) { return horasPorDia[dia] || []; }
+        function modalidadesDe(dia) { return (modalidadesPorDia[dia] || []).map(function (x) { return x.v; }); }
+        function nombreModalidad(dia, m) {
+            const lista = modalidadesPorDia[dia] || [];
+            const f = lista.find(x => x.v === m);
+            return f ? f.n : String(m);
+        }
+
+        function crearOpciones(select, valores, mapeo) {
+            select.innerHTML = '<option value="" disabled selected>Seleccionar</option>';
+            valores.forEach(function (v) {
+                const opt = document.createElement('option');
+                opt.value = (typeof v === 'object' && v !== null && 'v' in v) ? v.v : v;
+                opt.textContent = typeof mapeo === 'function' ? mapeo(v) : v;
+                select.appendChild(opt);
+            });
+        }
+
+        function recargarFila(fila, diaVal) {
+            const horaSelect = fila.querySelector('.select-hora');
+            const modSelect = fila.querySelector('.select-modalidad');
+            crearOpciones(horaSelect, horasDe(diaVal), function (x) { return x.n; });
+            crearOpciones(modSelect, modalidadesDe(diaVal), function (m) { return nombreModalidad(diaVal, m); });
+        }
+
+        function totalFilas() { return container.querySelectorAll('.fila-horario').length; }
+
+        function marcarError(select, span, mensaje) {
+            select.classList.add('is-invalid');
+            span.textContent = mensaje;
+            span.classList.remove('d-none');
+        }
+
+        function limpiarError(select, span) {
+            select.classList.remove('is-invalid');
+            span.classList.add('d-none');
+            span.textContent = '';
+        }
+
+        function validarFila(fila) {
+            const selDia = fila.querySelector('.select-dia');
+            const selHora = fila.querySelector('.select-hora');
+            const selMod = fila.querySelector('.select-modalidad');
+            const errDia = fila.querySelector('.horario-error-dia');
+            const errHora = fila.querySelector('.horario-error-hora');
+            const errMod = fila.querySelector('.horario-error-modalidad');
+            const dia = selDia.value;
+
+            let ok = true;
+            if (!dia) {
+                marcarError(selDia, errDia, 'Debes seleccionar el día.');
+                ok = false;
+            } else {
+                limpiarError(selDia, errDia);
+            }
+
+            if (dia && !selHora.value) {
+                marcarError(selHora, errHora, 'Debes seleccionar la hora.');
+                ok = false;
+            } else {
+                limpiarError(selHora, errHora);
+            }
+
+            if (dia && selHora.value && !selMod.value) {
+                marcarError(selMod, errMod, 'Debes seleccionar la modalidad.');
+                ok = false;
+            } else {
+                limpiarError(selMod, errMod);
+            }
+
+            return ok;
+        }
+
+        function validarTodo() {
+            const filas = container.querySelectorAll('.fila-horario');
+            let algunaIncompleta = false;
+            let completas = 0;
+
+            filas.forEach(function (fila) {
+                const seleccionada = fila.querySelector('.select-dia').value;
+                if (!seleccionada) return;
+                if (validarFila(fila)) completas++;
+                else algunaIncompleta = true;
+            });
+
+            if (completas === 0) {
+                errorGlobal.textContent = 'Debes seleccionar al menos una clase.';
+                errorGlobal.classList.remove('d-none');
+                return false;
+            }
+
+            if (completas > MAX) {
+                errorGlobal.textContent = 'Máximo 3 clases por semana.';
+                errorGlobal.classList.remove('d-none');
+                return false;
+            }
+
+            errorGlobal.classList.add('d-none');
+            errorGlobal.textContent = '';
+            return !algunaIncompleta && completas > 0;
+        }
+
+        if (form) {
+            form.addEventListener('submit', function (e) {
+                if (!validarTodo()) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const primero = container.querySelector('.fila-horario .is-invalid');
+                    if (primero) primero.focus();
+                }
+            });
+        }
+
+        function reindexar() {
+            const filas = container.querySelectorAll('.fila-horario');
+            filas.forEach(function (fila, idx) {
+                fila.querySelector('.select-dia').name = `HorariosSeleccionados[${idx}].Dia`;
+                fila.querySelector('.select-hora').name = `HorariosSeleccionados[${idx}].Hora`;
+                fila.querySelector('.select-modalidad').name = `HorariosSeleccionados[${idx}].Modalidad`;
+                const btnQuitar = fila.querySelector('.btn-eliminar-fila');
+                if (btnQuitar) btnQuitar.style.display = totalFilas() > 1 ? '' : 'none';
+            });
+            if (totalFilas() >= MAX) {
+                btnAgregar.disabled = true;
+                aviso.classList.remove('d-none');
+            } else {
+                btnAgregar.disabled = false;
+                aviso.classList.add('d-none');
+            }
+        }
+
+        container.addEventListener('change', function (e) {
+            const fila = e.target.closest('.fila-horario');
+            if (!fila) return;
+            if (e.target.classList.contains('select-dia')) {
+                recargarFila(fila, e.target.value);
+                validarFila(fila);
+            } else if (e.target.classList.contains('select-hora')) {
+                autocompletarModalidad(fila);
+                validarFila(fila);
+            } else if (e.target.classList.contains('select-modalidad')) {
+                validarFila(fila);
+            }
+        });
+
+        function autocompletarModalidad(fila) {
+            const dia = fila.querySelector('.select-dia').value;
+            const hora = fila.querySelector('.select-hora').value;
+            if (!dia || !hora) return;
+            const mod = modalidadPara(dia, hora);
+            const modSelect = fila.querySelector('.select-modalidad');
+            if (mod !== null) {
+                modSelect.value = mod;
+            }
+        }
+
+        // Datos de combinaciones día/hora -> modalidad desde el servidor
+        const concordancias = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+            Model.HorariosDisponibles
+                .Where(h => modsBase.Contains(h.Modalidad))
+                .GroupBy(h => new { Dia = (int)h.Dia, Hora = h.Hora.ToString(@"hh\:mm") })
+                .Select(g => new { Dia = g.Key.Dia.ToString(), Hora = g.Key.Hora, Modalidades = g.Select(x => (int)x.Modalidad).ToList() })
+                .ToList()));
+
+        function modalidadPara(dia, hora) {
+            const x = concordancias.find(function (c) { return c.Dia === String(dia) && c.Hora === hora; });
+            if (x && x.Modalidades.length === 1) return String(x.Modalidades[0]);
+            return null;
+        }
+
+        container.addEventListener('click', function (e) {
+            if (e.target.classList.contains('btn-eliminar-fila')) {
+                const fila = e.target.closest('.fila-horario');
+                fila.remove();
+                reindexar();
+                const filas = container.querySelectorAll('.fila-horario');
+                if (filas.length === 0) {
+                    errorGlobal.textContent = 'Debes seleccionar al menos una clase.';
+                    errorGlobal.classList.remove('d-none');
+                }
+            }
+        });
+
+        btnAgregar.addEventListener('click', function () {
+            if (totalFilas() >= MAX) return;
+            const fila = document.createElement('div');
+            fila.className = 'fila-horario row g-2 align-items-center mb-2';
+            fila.innerHTML = `
+                <div class="col">
+                    <label class="form-label mb-1">Día</label>
+                    <select class="form-select select-dia">
+                    <option value="" disabled selected>Seleccionar</option>
+                    </select>
+                    <span class="text-danger small horario-error horario-error-dia d-none"></span>
+                </div>
+                <div class="col">
+                    <label class="form-label mb-1">Hora</label>
+                    <select class="form-select select-hora">
+                    <option value="" disabled selected>Seleccionar hora</option>
+                    </select>
+                    <span class="text-danger small horario-error horario-error-hora d-none"></span>
+                </div>
+                <div class="col">
+                    <label class="form-label mb-1">Modalidad</label>
+                    <select class="form-select select-modalidad">
+                    <option value="" disabled selected>Seleccionar modalidad</option></select>
+                    </select>
+                    <span class="text-danger small horario-error horario-error-modalidad d-none"></span>
+                </div>
+                <div class="col-auto">
+                    <button type="button" class="btn btn-outline-danger btn-sm btn-eliminar-fila">Quitar</button>
+                </div>`;
+            crearOpciones(fila.querySelector('.select-dia'), Object.keys(horasPorDia), nombreDia);
+            container.appendChild(fila);
+            reindexar();
+            errorGlobal.classList.add('d-none');
+            errorGlobal.textContent = '';
+        });
+
+        reindexar();
+    })();
+</script>

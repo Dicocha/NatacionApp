@@ -1,0 +1,72 @@
+@model NatacionApp.ViewModels.EntrenadorViewModel
+@{
+    ViewData["Title"] = "Nuevo Entrenador";
+}
+
+<h1>Nuevo Entrenador</h1>
+<hr />
+<div class="row">
+    <div class="col-md-8">
+        <form asp-action="CrearEntrenador" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label asp-for="Nombre" class="form-label"></label>
+                        <input asp-for="Nombre" class="form-control" />
+                        <span asp-validation-for="Nombre" class="text-danger"></span>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label asp-for="Email" class="form-label"></label>
+                        <input asp-for="Email" class="form-control" />
+                        <span asp-validation-for="Email" class="text-danger"></span>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label asp-for="Telefono" class="form-label"></label>
+                        <input asp-for="Telefono" type="tel" class="form-control telefono-cr" placeholder="Ej: 8888-8888" />
+                        <span asp-validation-for="Telefono" class="text-danger"></span>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label asp-for="Contrato" class="form-label"></label>
+                        <select asp-for="Contrato" asp-items="Html.GetEnumSelectList<NatacionApp.Models.ContratoEntrenador>()" class="form-select">
+                            <option value="">Seleccionar tipo de contrato</option>
+                        </select>
+                        <span asp-validation-for="Contrato" class="text-danger"></span>
+                    </div>
+                </div>
+            </div>
+
+            <hr />
+            <h5>Datos de acceso</h5>
+            <p class="text-muted">Estas credenciales permitirán al entrenador iniciar sesión en el sistema.</p>
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label asp-for="Username" class="form-label"></label>
+                        <input asp-for="Username" class="form-control" />
+                        <span asp-validation-for="Username" class="text-danger"></span>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label asp-for="Password" class="form-label"></label>
+                        <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                        <span asp-validation-for="Password" class="text-danger"></span>
+                    </div>
+                </div>
+            </div>
+
+            <hr />
+            <partial name="_HorariosSelectorEntrenador" model="Model" />
+
+            <div class="form-group mt-3">
+                <button type="submit" class="btn btn-primary">Guardar</button>
+                <a asp-controller="Home" asp-action="Index" class="btn btn-secondary">Cancelar</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

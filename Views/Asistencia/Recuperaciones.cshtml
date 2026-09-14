@@ -1,0 +1,45 @@
+@model List<NatacionApp.Models.Recuperacion>
+@using NatacionApp.Models
+@{
+    ViewData["Title"] = "Recuperaciones";
+}
+
+<h1>Recuperaciones Pendientes</h1>
+
+@if (!Model.Any())
+{
+    <div class="alert alert-info">No hay recuperaciones pendientes.</div>
+}
+else
+{
+    <div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead class="table-light">
+            <tr>
+                <th>Usuario</th>
+                <th>Fecha Original Falta</th>
+                <th class="d-none d-md-table-cell">Fecha Recuperación</th>
+                <th>Mes Faltado</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var r in Model)
+            {
+                <tr>
+                    <td>@r.Usuario?.Nombre</td>
+                    <td>@r.FechaOriginalFalta.ToString("dd-MM-yyyy")</td>
+                    <td class="d-none d-md-table-cell">@r.FechaRecuperacion.ToString("dd-MM-yyyy")</td>
+                    <td>@r.MesFaltado/@r.AnioFaltado</td>
+                    <td>
+                        <form asp-action="ConfirmarRecuperacion" method="post" class="d-block d-sm-inline">
+                            <input type="hidden" name="id" value="@r.Id" />
+                            <button type="submit" class="btn btn-sm btn-success w-100 w-sm-auto">Confirmar</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    </div>
+}
