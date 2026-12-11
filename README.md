@@ -5,7 +5,7 @@ Sistema de gestión integral para academia de natación desarrollado en ASP.NET 
 
 Funcionalidades
 - Registro público de alumnos con selección de modalidad (Clases, Hora Libre, Aquafit)
-- Control de asistencia por día y hora (Lun/Mié/Vie y Sáb)
+- Control de asistencia por día y hora (Lun/Mié/Vié y Sáb)
 - Gestión de recuperaciones (máx. 2 clases por mes faltado)
 - Control de meses cancelados (usuarios morosos no aparecen en listas de entrenador)
 - Roles: Administrador y Entrenador con permisos diferenciados
@@ -16,8 +16,8 @@ Stack
 - Autenticación por cookies
 - BCrypt.Net para hashing de contraseñas
 
-Credenciales por defecto
-- Admin: admin / admin123
+Configuración de administrador
+Las credenciales de administrador se configuran en el entorno local y no se versionan. Definí los valores en appsettings.Development.json o mediante variables de entorno antes de ejecutar el proyecto.
 
 Ejecución
 dotnet run
